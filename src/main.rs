@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod annotate;
+mod autostart;
 mod capture;
 mod clip;
 mod gdi;
@@ -206,6 +207,13 @@ unsafe extern "system" fn main_wnd_proc(
                     }
                     tray::IDM_OPEN_DIR => {
                         tray::open_captures_folder();
+                    }
+                    tray::IDM_AUTOSTART => {
+                        let enable = !autostart::is_enabled();
+                        if let Err(err) = autostart::set_enabled(enable) {
+                            eprintln!("Error configurando inicio automático (win32 err={err})");
+                            MessageBeep(MB_ICONHAND);
+                        }
                     }
                     tray::IDM_CLOSE_PINS => {
                         close_all_pins();

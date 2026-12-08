@@ -7,8 +7,9 @@ use windows_sys::Win32::UI::Shell::{
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, CreatePopupMenu, DestroyMenu, GetCursorPos, LoadIconW, PostMessageW,
-    SetForegroundWindow, TrackPopupMenu, IDI_APPLICATION, MF_SEPARATOR, MF_STRING, SW_SHOWNORMAL,
-    TPM_BOTTOMALIGN, TPM_RETURNCMD, TPM_RIGHTALIGN, TPM_RIGHTBUTTON, WM_APP, WM_NULL,
+    SetForegroundWindow, TrackPopupMenu, IDI_APPLICATION, MF_CHECKED, MF_SEPARATOR, MF_STRING,
+    MF_UNCHECKED, SW_SHOWNORMAL, TPM_BOTTOMALIGN, TPM_RETURNCMD, TPM_RIGHTALIGN, TPM_RIGHTBUTTON,
+    WM_APP, WM_NULL,
 };
 
 use crate::gdi::wide;
@@ -21,6 +22,7 @@ pub const IDM_PIN: u32 = 1002;
 pub const IDM_OPEN_DIR: u32 = 1003;
 pub const IDM_CLOSE_PINS: u32 = 1004;
 pub const IDM_EXIT: u32 = 1005;
+pub const IDM_AUTOSTART: u32 = 1006;
 
 fn make_nid(hwnd: HWND) -> NOTIFYICONDATAW {
     let mut nid: NOTIFYICONDATAW = unsafe { std::mem::zeroed() };
@@ -63,19 +65,29 @@ pub fn show_menu(hwnd: HWND) -> u32 {
         let s_cap = wide("Capturar (F1)");
         let s_pin = wide("Pegar imagen (F3)");
         let s_dir = wide("Abrir carpeta de capturas");
+        let s_autostart = wide("Iniciar con Windows");
         let s_close_pins = wide("Cerrar todas las imágenes pegadas");
         let s_exit = wide("Salir");
+
+        let auto_flags = MF_STRING
+            | if crate::autostart::is_enabled() {
+                MF_CHECKED
+            } else {
+                MF_UNCHECKED
+            };
 
         AppendMenuW(hmenu, MF_STRING, IDM_CAPTURE as usize, s_cap.as_ptr());
         AppendMenuW(hmenu, MF_STRING, IDM_PIN as usize, s_pin.as_ptr());
         AppendMenuW(hmenu, MF_STRING, IDM_OPEN_DIR as usize, s_dir.as_ptr());
         AppendMenuW(hmenu, MF_SEPARATOR, 0, null());
+        AppendMenuW(hmenu, auto_flags, IDM_AUTOSTART as usize, s_autostart.as_ptr());
         AppendMenuW(
             hmenu,
             MF_STRING,
             IDM_CLOSE_PINS as usize,
             s_close_pins.as_ptr(),
         );
+        AppendMenuW(hmenu, MF_SEPARATOR, 0, null());
         AppendMenuW(hmenu, MF_STRING, IDM_EXIT as usize, s_exit.as_ptr());
 
         let mut pt: POINT = std::mem::zeroed();

@@ -25,7 +25,35 @@ Aplicación ligera de capturas de pantalla para Windows escrita en Rust, inspira
   - Durante la captura (`F3`): fija inmediatamente la selección actual (con sus anotaciones horneadas) en su posición exacta sobre la pantalla.
   - Fuera de la captura (`F3`): fija la imagen actual del portapapeles (o la última captura realizada) en la posición del cursor.
   - Admite múltiples imágenes flotantes simultáneas, siempre visibles encima de otras ventanas, sin entrada en la barra de tareas.
-- **Bandeja del sistema**: icono en el área de notificación con menú en español.
+- **Bandeja del sistema e inicio automático**: icono en el área de notificación con menú en español, opción **Iniciar con Windows** integrada y ejecución silenciosa en segundo plano sin ventana de consola.
+
+## Instalación y arranque automático con Windows
+
+No necesitas ejecutar `cargo run --release` cada vez. En modo release `printshot.exe` se ejecuta en segundo plano sin ventana de consola y permanece disponible en la bandeja del sistema.
+
+### Opción 1: Instalador rápido (`install.ps1`)
+
+Desde PowerShell (en la carpeta del repositorio o tras descomprimir el `.zip` de la release):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\install.ps1
+```
+
+Esto:
+1. Compila (si estás en el código fuente) y copia el binario a `%LOCALAPPDATA%\Printshot\printshot.exe`.
+2. Crea un acceso directo en el Menú Inicio de Windows.
+3. Activa el arranque automático al iniciar sesión (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`).
+4. Deja **Printshot** ejecutándose inmediatamente en segundo plano.
+
+Para desinstalarlo por completo:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\install.ps1 -Uninstall
+```
+
+### Opción 2: Activar/desactivar desde la bandeja del sistema
+
+Haz clic derecho sobre el icono de **Printshot** en la bandeja del sistema y marca o desmarca **Iniciar con Windows**.
 
 ## Atajos de teclado
 

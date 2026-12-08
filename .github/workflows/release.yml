@@ -37,6 +37,7 @@ jobs:
 
           Copy-Item target/release/printshot.exe "dist/$exeName"
           Copy-Item target/release/printshot.exe "dist/stage/printshot.exe"
+          Copy-Item install.ps1 "dist/stage/install.ps1"
           Copy-Item README.md "dist/stage/README.md"
           Copy-Item LICENSE "dist/stage/LICENSE"
 
