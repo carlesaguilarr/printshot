@@ -31,7 +31,15 @@ Aplicación ligera de capturas de pantalla para Windows escrita en Rust, inspira
 
 No necesitas ejecutar `cargo run --release` cada vez. En modo release `printshot.exe` se ejecuta en segundo plano sin ventana de consola y permanece disponible en la bandeja del sistema.
 
-### Opción 1: Instalador rápido (`install.ps1`)
+### Opción 1: Instalador de Windows (recomendado)
+
+Descarga **`Printshot-Setup-vX.Y.Z.exe`** desde [GitHub Releases](https://github.com/carlesaguilarr/printshot/releases/latest) y ejecútalo:
+- Asistente en español sin necesidad de permisos de administrador (instalación por usuario).
+- Opción marcada para **iniciar Printshot automáticamente con Windows**.
+- Crea acceso directo en el Menú Inicio y desinstalador en *Configuración → Aplicaciones*.
+- Inicia Printshot automáticamente en segundo plano al terminar.
+
+### Opción 2: Script rápido desde código fuente o ZIP portable (`install.ps1`)
 
 Desde PowerShell (en la carpeta del repositorio o tras descomprimir el `.zip` de la release):
 
@@ -39,19 +47,9 @@ Desde PowerShell (en la carpeta del repositorio o tras descomprimir el `.zip` de
 powershell -ExecutionPolicy Bypass -File .\install.ps1
 ```
 
-Esto:
-1. Compila (si estás en el código fuente) y copia el binario a `%LOCALAPPDATA%\Printshot\printshot.exe`.
-2. Crea un acceso directo en el Menú Inicio de Windows.
-3. Activa el arranque automático al iniciar sesión (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`).
-4. Deja **Printshot** ejecutándose inmediatamente en segundo plano.
+Esto compila (si estás en el código fuente), copia el binario a `%LOCALAPPDATA%\Printshot\printshot.exe`, crea el acceso directo en el Menú Inicio, activa el arranque automático (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`) e inicia **Printshot** en segundo plano. Para desinstalar: `.\install.ps1 -Uninstall`.
 
-Para desinstalarlo por completo:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\install.ps1 -Uninstall
-```
-
-### Opción 2: Activar/desactivar desde la bandeja del sistema
+### Opción 3: Activar/desactivar desde la bandeja del sistema
 
 Haz clic derecho sobre el icono de **Printshot** en la bandeja del sistema y marca o desmarca **Iniciar con Windows**.
 

@@ -1,11 +1,14 @@
 [package]
 name = "printshot"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 description = "Aplicación ligera de capturas de pantalla estilo Snipaste para Windows con anotaciones para documentación técnica"
 license = "MIT"
 repository = "https://github.com/carlesaguilarr/printshot"
 readme = "README.md"
+
+[build-dependencies]
+winresource = "0.1"
 
 [dependencies]
 arboard = "3"

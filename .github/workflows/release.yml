@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   release:
-    name: Build and Release (Windows x64)
+    name: Build, Installer and Release (Windows x64)
     runs-on: windows-latest
     steps:
       - name: Checkout
@@ -26,10 +26,44 @@ jobs:
       - name: Build release binary
         run: cargo build --release
 
-      - name: Package release assets
+      - name: Build Windows Installer (Inno Setup)
         shell: pwsh
         run: |
-          $tag = if ($env:GITHUB_REF_TYPE -eq "tag") { $env:GITHUB_REF_NAME } else { "v0.1.0" }
+          $tag = if ($env:GITHUB_REF_TYPE -eq "tag") { $env:GITHUB_REF_NAME } else { "v0.2.0" }
+          $ver = $tag.TrimStart("v")
+
+          $iscc = (Get-Command iscc -ErrorAction SilentlyContinue).Source
+          if (-not $iscc -and (Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe")) {
+            $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          }
+          if (-not $iscc -and (Test-Path "C:\Program Files\Inno Setup 6\ISCC.exe")) {
+            $iscc = "C:\Program Files\Inno Setup 6\ISCC.exe"
+          }
+          if (-not $iscc) {
+            choco install innosetup -y --no-progress
+            $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          }
+
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          & $iscc "/DAppVersion=$ver" "installer\printshot.iss"
+          if ($LASTEXITCODE -ne 0) {
+            throw "ISCC failed with exit code $LASTEXITCODE"
+          }
+
+          $setupPath = "dist/Printshot-Setup-v$ver.exe"
+          if (-not (Test-Path $setupPath)) {
+            throw "Expected installer not found at $setupPath"
+          }
+          "TAG=$tag" >> $env:GITHUB_OUTPUT
+          "VER=$ver" >> $env:GITHUB_OUTPUT
+          "SETUP_PATH=$setupPath" >> $env:GITHUB_OUTPUT
+        id: setup
+
+      - name: Package portable assets and checksums
+        shell: pwsh
+        run: |
+          $tag = "${{ steps.setup.outputs.TAG }}"
+          $setupPath = "${{ steps.setup.outputs.SETUP_PATH }}"
           New-Item -ItemType Directory -Force -Path dist/stage | Out-Null
 
           $exeName = "printshot-windows-x64.exe"
@@ -44,6 +78,7 @@ jobs:
           Compress-Archive -Path "dist/stage/*" -DestinationPath "dist/$zipName" -Force
 
           $hashes = @(
+            Get-FileHash $setupPath -Algorithm SHA256
             Get-FileHash "dist/$zipName" -Algorithm SHA256
             Get-FileHash "dist/$exeName" -Algorithm SHA256
           ) | ForEach-Object {
@@ -51,7 +86,6 @@ jobs:
           }
           $hashes | Out-File -FilePath "dist/SHA256SUMS.txt" -Encoding ascii
 
-          "TAG=$tag" >> $env:GITHUB_OUTPUT
           "ZIP_PATH=dist/$zipName" >> $env:GITHUB_OUTPUT
           "EXE_PATH=dist/$exeName" >> $env:GITHUB_OUTPUT
         id: pkg
@@ -62,9 +96,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $tag = "${{ steps.pkg.outputs.TAG }}"
+          $tag = "${{ steps.setup.outputs.TAG }}"
+          $setup = "${{ steps.setup.outputs.SETUP_PATH }}"
           $zip = "${{ steps.pkg.outputs.ZIP_PATH }}"
           $exe = "${{ steps.pkg.outputs.EXE_PATH }}"
-          gh release create $tag $zip $exe dist/SHA256SUMS.txt `
+          gh release create $tag $setup $zip $exe dist/SHA256SUMS.txt `
             --title "Printshot $tag" `
             --generate-notes

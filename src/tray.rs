@@ -6,9 +6,10 @@ use windows_sys::Win32::UI::Shell::{
     NOTIFYICONDATAW,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    AppendMenuW, CreatePopupMenu, DestroyMenu, GetCursorPos, LoadIconW, PostMessageW,
-    SetForegroundWindow, TrackPopupMenu, IDI_APPLICATION, MF_CHECKED, MF_SEPARATOR, MF_STRING,
-    MF_UNCHECKED, SW_SHOWNORMAL, TPM_BOTTOMALIGN, TPM_RETURNCMD, TPM_RIGHTALIGN, TPM_RIGHTBUTTON,
+    AppendMenuW, CreatePopupMenu, DestroyMenu, GetCursorPos, GetSystemMetrics, LoadIconW,
+    LoadImageW, PostMessageW, SetForegroundWindow, TrackPopupMenu, HICON, IDI_APPLICATION,
+    IMAGE_ICON, LR_SHARED, MF_CHECKED, MF_SEPARATOR, MF_STRING, MF_UNCHECKED, SM_CXSMICON,
+    SM_CYSMICON, SW_SHOWNORMAL, TPM_BOTTOMALIGN, TPM_RETURNCMD, TPM_RIGHTALIGN, TPM_RIGHTBUTTON,
     WM_APP, WM_NULL,
 };
 
@@ -32,11 +33,31 @@ fn make_nid(hwnd: HWND) -> NOTIFYICONDATAW {
     nid
 }
 
+fn load_tray_icon() -> HICON {
+    unsafe {
+        let cx = GetSystemMetrics(SM_CXSMICON);
+        let cy = GetSystemMetrics(SM_CYSMICON);
+        let icon = LoadImageW(
+            crate::hinstance(),
+            1 as *const u16,
+            IMAGE_ICON,
+            cx,
+            cy,
+            LR_SHARED,
+        ) as HICON;
+        if !icon.is_null() {
+            icon
+        } else {
+            LoadIconW(null_mut(), IDI_APPLICATION)
+        }
+    }
+}
+
 pub fn add(hwnd: HWND) {
     let mut nid = make_nid(hwnd);
     nid.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
     nid.uCallbackMessage = WM_TRAY;
-    nid.hIcon = unsafe { LoadIconW(null_mut(), IDI_APPLICATION) };
+    nid.hIcon = load_tray_icon();
     let tip = wide("Printshot — F1 capturar, F3 pegar");
     let copy_len = tip.len().min(nid.szTip.len());
     nid.szTip[..copy_len].copy_from_slice(&tip[..copy_len]);
