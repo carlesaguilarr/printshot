@@ -4,10 +4,10 @@ use std::ptr::null_mut;
 use windows_sys::Win32::Foundation::{LPARAM, POINT, RECT, SIZE};
 use windows_sys::Win32::Graphics::Gdi::{
     CreateCompatibleDC, CreateDIBSection, CreateFontW, CreateSolidBrush, DeleteDC, DeleteObject,
-    FillRect, GetTextExtentPoint32W, SelectObject, SetBkMode, SetTextColor, TextOutW, BITMAPINFO,
-    BITMAPINFOHEADER, BI_RGB, CLIP_DEFAULT_PRECIS, DEFAULT_CHARSET, DEFAULT_PITCH, DEFAULT_QUALITY,
-    DIB_RGB_COLORS, FF_DONTCARE, FW_NORMAL, HBITMAP, HDC, HFONT, HGDIOBJ, OUT_DEFAULT_PRECIS,
-    TRANSPARENT,
+    FillRect, GdiFlush, GetTextExtentPoint32W, SelectObject, SetBkMode, SetTextColor, TextOutW,
+    BITMAPINFO, BITMAPINFOHEADER, BI_RGB, CLIP_DEFAULT_PRECIS, DEFAULT_CHARSET, DEFAULT_PITCH,
+    DEFAULT_QUALITY, DIB_RGB_COLORS, FF_DONTCARE, FW_NORMAL, HBITMAP, HDC, HFONT, HGDIOBJ,
+    OUT_DEFAULT_PRECIS, TRANSPARENT,
 };
 
 use crate::image::Image;
@@ -162,6 +162,21 @@ impl MemBitmap {
             }
         }
         Some(mem)
+    }
+
+    pub fn to_image(&self) -> Image {
+        let byte_len = (self.w.max(0) as usize) * (self.h.max(0) as usize) * 4;
+        let mut bgra = vec![0u8; byte_len];
+        unsafe {
+            GdiFlush();
+            if byte_len > 0 && !self.bits.is_null() {
+                std::ptr::copy_nonoverlapping(self.bits, bgra.as_mut_ptr(), byte_len);
+            }
+        }
+        for px in bgra.chunks_exact_mut(4) {
+            px[3] = 255;
+        }
+        Image::new(self.w.max(0) as u32, self.h.max(0) as u32, bgra)
     }
 }
 

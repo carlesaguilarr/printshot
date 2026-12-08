@@ -1,14 +1,17 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod annotate;
 mod capture;
 mod clip;
 mod gdi;
+mod gdip;
 mod geom;
 mod image;
 mod overlay;
 mod pin;
 mod save;
 mod snap;
+mod toolbar;
 mod tray;
 
 use std::cell::RefCell;
@@ -243,10 +246,44 @@ fn synthetic_gradient(w: u32, h: u32) -> Image {
     Image::from_rgba(w, h, &rgba).expect("valid synthetic image")
 }
 
+fn synthetic_ui_mockup(w: u32, h: u32) -> Image {
+    let mut rgba = Vec::with_capacity((w as usize) * (h as usize) * 4);
+    for y in 0..h {
+        for x in 0..w {
+            // Light app window background with dark top header and sidebar + simulated UI cards
+            let (r, g, b) = if y < 44 {
+                (34, 38, 46) // dark header bar
+            } else if x < 140 {
+                (238, 241, 246) // sidebar
+            } else if (x >= 170 && x < 420 && y >= 75 && y < 195)
+                || (x >= 445 && x < 610 && y >= 75 && y < 195)
+            {
+                (255, 255, 255) // white cards
+            } else if x >= 170 && x < 610 && y >= 225 && y < 375 {
+                // Dark terminal/code block for testing contrast + mosaic
+                if x >= 200 && x < 410 && y >= 275 && y < 315 {
+                    if ((x / 6) + (y / 6)) % 2 == 0 {
+                        (235, 195, 70)
+                    } else {
+                        (65, 175, 235)
+                    }
+                } else {
+                    (28, 32, 40)
+                }
+            } else {
+                (245, 247, 250)
+            };
+            rgba.extend_from_slice(&[r, g, b, 255]);
+        }
+    }
+    Image::from_rgba(w, h, &rgba).expect("valid synthetic ui image")
+}
+
 fn run_selftest(out_dir: &str) -> i32 {
     unsafe {
         SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     }
+    gdip::ensure_started();
 
     let mut failed: Vec<&str> = Vec::new();
     let vr = capture::virtual_screen_rect();
@@ -354,6 +391,106 @@ fn run_selftest(out_dir: &str) -> i32 {
         }
     }
 
+    // Annotation baking check using all tools on a synthetic 640x420 UI mockup
+    let ui_base = synthetic_ui_mockup(640, 420);
+    let sel = geom::Rect::new(0, 0, 640, 420);
+    let anns = vec![
+        annotate::Annotation::Highlighter {
+            points: vec![geom::Point::new(190, 125), geom::Point::new(390, 125)],
+            color: annotate::PALETTE[2], // Yellow
+            width: 4.0,
+        },
+        annotate::Annotation::Rect {
+            rect: geom::Rect::new(170, 75, 420, 195),
+            color: annotate::PALETTE[0], // Red
+            width: 3.5,
+        },
+        annotate::Annotation::Ellipse {
+            rect: geom::Rect::new(455, 85, 595, 180),
+            color: annotate::PALETTE[4], // Blue
+            width: 3.5,
+        },
+        annotate::Annotation::Arrow {
+            start: geom::Point::new(100, 130),
+            end: geom::Point::new(166, 130),
+            color: annotate::PALETTE[0],
+            width: 4.0,
+        },
+        annotate::Annotation::Line {
+            start: geom::Point::new(170, 210),
+            end: geom::Point::new(610, 210),
+            color: annotate::PALETTE[3], // Green
+            width: 3.0,
+        },
+        annotate::Annotation::Freehand {
+            points: vec![
+                geom::Point::new(460, 150),
+                geom::Point::new(485, 135),
+                geom::Point::new(515, 160),
+                geom::Point::new(545, 125),
+                geom::Point::new(580, 145),
+            ],
+            color: annotate::PALETTE[1], // Orange
+            width: 3.5,
+        },
+        annotate::Annotation::Mosaic {
+            rect: geom::Rect::new(200, 275, 410, 315),
+            block: 12,
+        },
+        annotate::Annotation::Step {
+            pos: geom::Point::new(70, 130),
+            target: None,
+            number: 1,
+            color: annotate::PALETTE[0],
+            radius: 16,
+        },
+        annotate::Annotation::Step {
+            pos: geom::Point::new(520, 240),
+            target: Some(geom::Point::new(425, 185)),
+            number: 2,
+            color: annotate::PALETTE[4],
+            radius: 16,
+        },
+        annotate::Annotation::Step {
+            pos: geom::Point::new(450, 295),
+            target: None,
+            number: 3,
+            color: annotate::PALETTE[2], // Yellow -> dark text contrast
+            radius: 16,
+        },
+        annotate::Annotation::Text {
+            pos: geom::Point::new(195, 330),
+            text: "Paso 1: configuración".to_string(),
+            color: annotate::PALETTE[5], // White on dark card
+            size: 20.0,
+        },
+    ];
+    let annotated_path = out_dir_path.join("annotated.png");
+    match annotate::bake_annotations(&ui_base, sel, &anns) {
+        Some(baked) if baked != ui_base => {
+            match std::fs::create_dir_all(&out_dir_path)
+                .and_then(|_| save::save_png_to(&baked, &annotated_path))
+            {
+                Ok(()) => println!(
+                    "CHECK annotations: OK ({} {}x{})",
+                    annotated_path.display(),
+                    baked.width,
+                    baked.height
+                ),
+                Err(e) => {
+                    println!("CHECK annotations: FAIL (save error: {e})");
+                    failed.push("annotations");
+                }
+            }
+        }
+        _ => {
+            println!("CHECK annotations: FAIL (bake_annotations did not modify image)");
+            failed.push("annotations");
+        }
+    }
+
+    gdip::shutdown();
+
     if failed.is_empty() {
         println!("SELFTEST OK");
         0
@@ -373,6 +510,7 @@ fn main() {
     unsafe {
         // 1. Per-Monitor v2 DPI awareness first so all coordinates are physical pixels.
         SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+        gdip::ensure_started();
 
         // 2. Single instance guard.
         let mutex_name = wide("Local\\PrintshotSingleInstance");
@@ -463,5 +601,6 @@ fn main() {
         if !mutex.is_null() {
             CloseHandle(mutex);
         }
+        gdip::shutdown();
     }
 }

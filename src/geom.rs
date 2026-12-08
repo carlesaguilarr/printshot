@@ -188,6 +188,32 @@ pub fn zoom_anchor(win_start: i32, win_len: i32, cursor: i32, new_len: i32) -> i
     (cursor as f64 - frac * new_len as f64).round() as i32
 }
 
+/// Snaps the segment `start -> end` to the nearest 45-degree multiple while preserving length.
+pub fn snap_angle_45(start: Point, end: Point) -> Point {
+    let dx = (end.x - start.x) as f64;
+    let dy = (end.y - start.y) as f64;
+    if dx == 0.0 && dy == 0.0 {
+        return end;
+    }
+    let len = dx.hypot(dy);
+    let step = std::f64::consts::FRAC_PI_4;
+    let snapped = (dy.atan2(dx) / step).round() * step;
+    Point::new(
+        start.x + (len * snapped.cos()).round() as i32,
+        start.y + (len * snapped.sin()).round() as i32,
+    )
+}
+
+/// Constrains `end` relative to `start` so `|dx| == |dy|` (square / circle).
+pub fn constrain_square(start: Point, end: Point) -> Point {
+    let dx = end.x - start.x;
+    let dy = end.y - start.y;
+    let side = dx.abs().max(dy.abs());
+    let sx = if dx >= 0 { 1 } else { -1 };
+    let sy = if dy >= 0 { 1 } else { -1 };
+    Point::new(start.x + sx * side, start.y + sy * side)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -250,5 +276,31 @@ mod tests {
         // Check fraction preserved at center
         let new_c = zoom_anchor(-200, 100, -150, 200);
         assert_eq!(new_c, -250);
+    }
+
+    #[test]
+    fn snap_angle_45_snaps_cardinal_and_diagonal() {
+        let s = Point::new(100, 100);
+        // Slightly off horizontal -> snaps to horizontal (dy = 0)
+        let p_horiz = snap_angle_45(s, Point::new(200, 108));
+        assert_eq!(p_horiz.y, 100);
+        assert!(p_horiz.x > 195);
+
+        // Near 45 degrees -> dx == dy
+        let p_diag = snap_angle_45(s, Point::new(198, 205));
+        assert_eq!(p_diag.x - s.x, p_diag.y - s.y);
+
+        // Near -90 degrees (up)
+        let p_up = snap_angle_45(s, Point::new(105, 0));
+        assert_eq!(p_up.x, 100);
+        assert!(p_up.y < 5);
+    }
+
+    #[test]
+    fn constrain_square_uses_max_axis_and_preserves_quadrant() {
+        let s = Point::new(50, 50);
+        assert_eq!(constrain_square(s, Point::new(80, 60)), Point::new(80, 80));
+        assert_eq!(constrain_square(s, Point::new(20, 40)), Point::new(20, 20));
+        assert_eq!(constrain_square(s, Point::new(40, 10)), Point::new(10, 10));
     }
 }
