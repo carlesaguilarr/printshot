@@ -72,6 +72,10 @@ Las capturas guardadas con `Ctrl + S` se almacenan en formato PNG en:
 %USERPROFILE%\Pictures\Printshot\printshot_YYYYMMDD_HHMMSS.png
 ```
 
+## Descarga
+
+Puedes descargar el ejecutable compilado para Windows (`x86_64`) desde la última versión en [GitHub Releases](https://github.com/carlesaguilarr/printshot/releases/latest).
+
 ## Compilación y ejecución
 
 Requisitos: Rust (`cargo` / `rustc`) en Windows.
